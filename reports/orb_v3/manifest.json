@@ -1,0 +1,18 @@
+{
+  "NQ1": {
+    "sha256": "f0a4291f8b7b95950c0f355b28ca5e527e2efd4cf6a218130092583c5c0443c2",
+    "sessions": 1204,
+    "valid": 1203,
+    "full": 1194,
+    "start": "2021-11-23",
+    "end": "2026-09-11"
+  },
+  "ES1": {
+    "sha256": "6abe136b93d5b4ce33df400df9eebc630f4e4f173ded4a89f38f6d6e748a3533",
+    "sessions": 1204,
+    "valid": 1203,
+    "full": 1194,
+    "start": "2021-11-23",
+    "end": "2026-09-11"
+  }
+}

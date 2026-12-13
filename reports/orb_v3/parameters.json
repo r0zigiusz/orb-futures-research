@@ -1,0 +1,110 @@
+{
+  "version": "ORB v3 — declared before new results",
+  "data_source": "Existing TradingView NQ1!/ES1! 5-minute parquet; no IB",
+  "symbol": "NQ1",
+  "contracts": "MNQ",
+  "point_value": 2.0,
+  "tick": 0.25,
+  "roundtrip_cost_usd_per_micro": 3.3,
+  "cost_note": "Hypothetical 0.65 USD commission per side and 2 ticks slippage per side, including limit exits conservatively; verify broker tariff",
+  "opening_range_minutes": 30,
+  "entry_rule": "Stop one tick beyond range; funded arms only prior RTH close vs prior 20 RTH closes trend direction; eval arms both sides",
+  "last_entry_ET": "14:30 (exclusive; entries [10:00,14:30))",
+  "eval_flat_ET": "15:00",
+  "funded_flat_ET": "15:55",
+  "cash_calendar": "NYSE; early closes retained for lagged features and eval clock, no new trades on early closes",
+  "ohlc_orders": [
+    "nearest",
+    "HL",
+    "LH"
+  ],
+  "funded_variants": {
+    "F0_hold": {
+      "trend": true,
+      "tp": null,
+      "flat": 955
+    },
+    "F1_tp1": {
+      "trend": true,
+      "tp": 1.0,
+      "flat": 955
+    },
+    "F2_trail1": {
+      "trend": true,
+      "tp": null,
+      "trail": 1.0,
+      "flat": 955
+    },
+    "F3_timeout60": {
+      "trend": true,
+      "tp": null,
+      "time_stop": 60,
+      "flat": 955
+    }
+  },
+  "eval_variants": {
+    "E0_tp05": {
+      "trend": false,
+      "tp": 0.5,
+      "flat": 900
+    },
+    "E1_tp1": {
+      "trend": false,
+      "tp": 1.0,
+      "flat": 900
+    },
+    "E2_account_target": {
+      "trend": false,
+      "tp": null,
+      "flat": 900
+    }
+  },
+  "selection_train_end": "2024-12-31",
+  "assessment_start": "2025-01-01",
+  "validation_note": "Retrospective chronological assessment; these historical dates were already inspected in earlier research, not a fresh holdout",
+  "selection_rule": "Select funded among F0/F1/F2 by training conditional-funded expected 250-day cash payouts at maximum risk 450 USD and 10% cushion sizing; eval by first-attempt pass <=5 days on training. F3 is exploratory and excluded from selection.",
+  "eval_fractions": [
+    0.5,
+    0.75,
+    0.9
+  ],
+  "funded_risk_usd": [
+    300,
+    450,
+    562.5
+  ],
+  "monte_carlo_sims": 4000,
+  "horizon_sessions": 250,
+  "block_lengths": [
+    5,
+    20,
+    60
+  ],
+  "seed": 20260914,
+  "accounts": 5,
+  "account_rules": {
+    "drawdown": 4500,
+    "target": 9000,
+    "lock": 100,
+    "fee": 250,
+    "activation": 150,
+    "eval_days": 5,
+    "eval_fraction": 0.9,
+    "reserve": 50,
+    "funded_risk": 450,
+    "funded_cushion_fraction": 0.1,
+    "cap": 150,
+    "split": 0.9,
+    "payout_buffer": 4600,
+    "payout_min": 500,
+    "payout_cap": 2500,
+    "payout_days": 5,
+    "winning_day": 100,
+    "consistency": 0.4,
+    "fee_budget": 2000,
+    "intraday": false,
+    "start_funded": false,
+    "restart": true
+  },
+  "rules_note": "Illustrative 150K contract, NOT a verified offer. 2000 USD fee budget per identical account = 10000 USD across five. Floor monitored intraday, HWM updated EOD, floor capped at +100. Funded starts next session after pass. Fee charged only when next attempt starts. No new purchases or actual trades."
+}

@@ -1,0 +1,26 @@
+{
+  "registered_before_v4_results": true,
+  "status": "Exploratory extension; all historical dates have been seen previously, not a fresh holdout",
+  "source": "Existing TradingView NQ1!/ES1! 5-minute bars only",
+  "train_end": "2024-12-31",
+  "assessment_start": "2025-01-01",
+  "seed": 20260915,
+  "cost_MNQ_RT": 3.22,
+  "cost_MES_RT": 6.22,
+  "cost_note": "Firm A platform published MNQ/MES RT 1.22 USD plus assumed 2 ticks slippage per side; the slippage is not a verified fill cost",
+  "fixed_candidates": [
+    "ORB30 prior-close MA20 trend HOLD, benchmark",
+    "ORB30 prior-close MA20 trend TP1, benchmark",
+    "ORB30 prior-close MA20 trend TRAIL1, benchmark",
+    "ORB30 trend HOLD, opening range <= 0.5 of lagged ATR14",
+    "ORB30 trend HOLD, first30min volume >= median first30min volume of prior20cash sessions",
+    "15:30-15:55 momentum: sign(last completed price / prior cash close - 1), stop 0.25 lagged ATR14",
+    "15:30-15:55 momentum: sign(first30min close / prior cash close - 1), stop 0.25 lagged ATR14",
+    "10:00-11:30 reversal: fade first30min move from prior cash close if abs(move)>=0.5 lagged ATR14, stop=target=0.25 lagged ATR14"
+  ],
+  "selection": "No winner selected for live use. Report every candidate, full / training / recent samples and block CIs. No post-result thresholds or risk fitting.",
+  "risk": "Signal tests at up to 450 USD planned risk, whole micro contracts. First-cycle account comparison uses frozen v3 eval noTP, eval risk90% cushion, daily gain cap50% target to satisfy 55% eval consistency; funded max450, cushion fractions10% or100% as two declared policies. Existing three ORB funded exits, without selecting on recent results.",
+  "account_scope": "Firm A 150K one evaluation attempt max5sessions, then first standard funded account payout within250total sessions; stop after first payout/failure/timeout. No repeated resets or live transition estimated. This is first-cycle cash EV, not annual or lifetime business EV. Max30funded micros is conservative flat cap; no use of higher scaling tiers. Single profile API overhead14.50/month, 12months charged conservatively for five copies.",
+  "payout_policy": "First legally eligible payout up to50% balance, capped5000USD; require5days >=150USD, minimum125USD, reserve remainingbalance>=50USD; receive90% minus30USD wire fee per account; no 4600USD buffer and no40% consistency in Standard funded account. Fee199+149activation vs229+0, both noDLL. Third price variant199+0 withDLL3000 and doubled cap10000, pending exact official pricing confirmation.",
+  "cautions": "Positive expectancy is not guaranteed; first-cycle result excludes the residual account value and future payouts. Adverse real execution and discretionary live call-ups are not inferable from 5min candles. Tick path remains a scenario. Stop-at-first-payout modeling does not implement the reset of MLL to0 for subsequent trading."
+}

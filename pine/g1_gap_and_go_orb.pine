@@ -1,0 +1,136 @@
+//@version=6
+// =====================================================================
+//  G1 — "Gap-and-go" opening-range breakout (strategy v0.1, see docs/10)
+//  Chart: ES1! / NQ1! (or MES1!/MNQ1!), 1-minute, B-ADJ ON for backtests.
+//  Exchange tz = America/Chicago. RTH 08:30–15:00 CT (= 09:30–16:00 ET).
+//  Rules (all pre-registered from docs/09 + docs/10, no optimisation here):
+//   * gap = (RTH open − previous RTH close) / ATR14(RTH true range)
+//   * if |gap| ≥ gapK: trade ONLY in the gap direction
+//   * OR = high/low of the first `orMinutes` minutes; skip if width > ATR
+//   * entry: stop order at OR high (long) / OR low (short), valid 09:00–13:30 CT
+//   * initial stop: opposite side of the OR  (R = OR width)
+//   * breakeven: stop → entry once price has moved +beR·R in our favour
+//   * exit: 14:59 CT (hold to close). No target, no scale-out, no trailing.
+//   * one trade per day; daily loss guard; max trades guard.
+// =====================================================================
+strategy("G1 Gap-and-Go ORB (v0.1)",
+     overlay = true, initial_capital = 50000,
+     default_qty_type = strategy.fixed, default_qty_value = 1,
+     commission_type = strategy.commission.cash_per_contract, commission_value = 2.50,
+     slippage = 1, process_orders_on_close = false, calc_on_every_tick = false,
+     calc_on_order_fills = false, pyramiding = 0, max_bars_back = 500)
+
+tz        = "America/Chicago"
+orMinutes = input.int(30, "Opening range (minutes)", minval = 5, maxval = 90)
+gapK      = input.float(0.5, "Min |gap| in ATR", step = 0.1)
+beR       = input.float(1.0, "Breakeven after +R", step = 0.25)
+atrLen    = input.int(14, "ATR length (RTH true range, days)")
+lastEntry = input.int(1330, "Last entry HHMM (CT)")
+flatHHMM  = input.int(1459, "Flat at HHMM (CT)")
+dailyLossGuard = input.float(500, "Daily loss guard ($): no new entries below", group = "Risk")
+maxTradesDay   = input.int(1, "Max trades per day", group = "Risk")
+
+hhmm     = hour(time, tz) * 100 + minute(time, tz)
+inRTH    = not na(time(timeframe.period, "0830-1500", tz))
+firstBar = inRTH and not inRTH[1]
+lastBar  = inRTH and hhmm == 1459
+orEndHHMM = 830 + orMinutes            // works for orMinutes ≤ 30 (08:30 → 09:00)
+orEndHHMM := orMinutes > 30 ? (orMinutes == 60 ? 930 : orMinutes == 90 ? 1000 : 900) : orEndHHMM
+inOR     = inRTH and hhmm < orEndHHMM
+entryWin = inRTH and hhmm >= orEndHHMM and hhmm <= lastEntry
+
+// ---- per-session state
+var float prevRthClose = na
+var float rthOpen = na
+var float rthHigh = na
+var float rthLow  = na
+var float orHigh  = na
+var float orLow   = na
+var float atrRth  = na
+var float[] trBuf = array.new_float()
+var int   tradesToday = 0
+var float dayStartEq = na
+var int   side = 0
+var float rr   = na           // R in points
+var float stopPx = na
+var bool  beDone = false
+
+if firstBar
+    rthOpen  := open
+    rthHigh  := high
+    rthLow   := low
+    orHigh   := high
+    orLow    := low
+    tradesToday := 0
+    dayStartEq  := strategy.equity
+    side := 0
+    beDone := false
+    rr := na
+    stopPx := na
+if inRTH
+    rthHigh := math.max(rthHigh, high)
+    rthLow  := math.min(rthLow, low)
+if inOR
+    orHigh := math.max(orHigh, high)
+    orLow  := math.min(orLow, low)
+
+// ---- ATR of RTH true range (updated at session end, uses previous RTH close)
+if lastBar
+    tr = na(prevRthClose) ? rthHigh - rthLow : math.max(rthHigh - rthLow, math.abs(rthHigh - prevRthClose), math.abs(rthLow - prevRthClose))
+    array.push(trBuf, tr)
+    if array.size(trBuf) > atrLen
+        array.shift(trBuf)
+    atrRth := array.avg(trBuf)
+    prevRthClose := close
+
+// ---- signal (decided once, at the end of the OR)
+gapAtr   = (rthOpen - prevRthClose) / atrRth
+orWidth  = orHigh - orLow
+atOREnd  = inRTH and hhmm == orEndHHMM and hhmm[1] < orEndHHMM
+if atOREnd and array.size(trBuf) >= atrLen and not na(prevRthClose)
+    if math.abs(gapAtr) >= gapK and orWidth > 0 and orWidth <= atrRth
+        side := gapAtr > 0 ? 1 : -1
+        rr   := orWidth
+
+dayPnl    = strategy.equity - nz(dayStartEq, strategy.equity)
+canEnter  = entryWin and side != 0 and tradesToday < maxTradesDay and strategy.position_size == 0 and dayPnl > -dailyLossGuard and barstate.isconfirmed
+
+// ---- entry via stop order at the OR level (fills at level; slippage set in header)
+if canEnter and side == 1
+    strategy.entry("G1L", strategy.long, stop = orHigh, alert_message = '{"action":"buy","symbol":"{{ticker}}","qty":{{strategy.order.contracts}},"stop":' + str.tostring(orLow) + '}')
+if canEnter and side == -1
+    strategy.entry("G1S", strategy.short, stop = orLow, alert_message = '{"action":"sell","symbol":"{{ticker}}","qty":{{strategy.order.contracts}},"stop":' + str.tostring(orHigh) + '}')
+if not entryWin and strategy.position_size == 0
+    strategy.cancel_all()
+
+// ---- position management: initial stop = opposite OR side; breakeven after +beR*R
+if strategy.position_size != 0
+    if na(stopPx)
+        stopPx := strategy.position_size > 0 ? orLow : orHigh
+    if ta.change(strategy.opentrades) > 0
+        tradesToday += 1
+    entryPx = strategy.position_avg_price
+    if not beDone
+        if strategy.position_size > 0 and high >= entryPx + beR * rr
+            stopPx := math.max(stopPx, entryPx)
+            beDone := true
+        if strategy.position_size < 0 and low <= entryPx - beR * rr
+            stopPx := math.min(stopPx, entryPx)
+            beDone := true
+    strategy.exit("X", from_entry = strategy.position_size > 0 ? "G1L" : "G1S", stop = stopPx,
+         alert_message = '{"action":"flat","symbol":"{{ticker}}"}')
+else
+    stopPx := na
+    beDone := false
+
+// ---- hold to close: flat at 14:59 CT (order fills on the next bar's open)
+if inRTH and hhmm >= flatHHMM and strategy.position_size != 0
+    strategy.close_all(comment = "EOD", alert_message = '{"action":"flat","symbol":"{{ticker}}"}')
+if inRTH and hhmm >= flatHHMM
+    strategy.cancel_all()
+
+// ---- visuals
+plot(inRTH ? orHigh : na, "OR high", color.new(color.blue, 30), style = plot.style_linebr)
+plot(inRTH ? orLow : na, "OR low", color.new(color.blue, 30), style = plot.style_linebr)
+plot(strategy.position_size != 0 ? stopPx : na, "stop", color.red, style = plot.style_linebr)
+bgcolor(side == 1 ? color.new(color.green, 94) : side == -1 ? color.new(color.red, 94) : na)

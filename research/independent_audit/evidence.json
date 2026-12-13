@@ -1,0 +1,84 @@
+{
+  "synthetic": {
+    "impossible_one_day_pass": 1.0,
+    "fixed_tp_one_day_pass": 0.0,
+    "mirror_long_BE_points": 0.0,
+    "mirror_short_BE_points": 0.5,
+    "reported_profit_ignoring_entry_bar_stop": 5.0,
+    "copied_eval_net_p25": -3.0,
+    "copied_eval_net_p75": -2.0
+  },
+  "data": {
+    "NQ1_tv5": {
+      "bars": 340000,
+      "sessions": 1193,
+      "start": "2021-11-23 15:25:00-05:00",
+      "end": "2026-09-11 16:55:00-04:00",
+      "timezone": "America/New_York",
+      "duplicated": 0,
+      "invalid_ohlc": 0,
+      "incomplete_kept_sessions": 0,
+      "sha256": "f0a4291f8b7b95950c0f355b28ca5e527e2efd4cf6a218130092583c5c0443c2"
+    },
+    "ES1_tv5": {
+      "bars": 340000,
+      "sessions": 1193,
+      "start": "2021-11-23 15:25:00-05:00",
+      "end": "2026-09-11 16:55:00-04:00",
+      "timezone": "America/New_York",
+      "duplicated": 0,
+      "invalid_ohlc": 0,
+      "incomplete_kept_sessions": 0,
+      "sha256": "6abe136b93d5b4ce33df400df9eebc630f4e4f173ded4a89f38f6d6e748a3533"
+    }
+  },
+  "diagnostics": {
+    "NQ1_tv5": {
+      "base_n": 1168,
+      "with_n": 588,
+      "against_n": 583,
+      "duplicated_filtered_dates": 3,
+      "mfe_n": 1168,
+      "pnl_n": 1168,
+      "unrestricted_mfe_gt_fixed_tp": 0.6078767123287672,
+      "noTP_minus_TP1_mean_R": 0.035383339970376786,
+      "noTP_minus_TP1_CI": [
+        -0.02964841053844247,
+        0.09896545092411119
+      ],
+      "funded_2025_2026_mean_R": 0.02274069405525861,
+      "zero_mean_R_stress_mean_dollars_per_signal": 7.84436640997758
+    },
+    "ES1_tv5": {
+      "base_n": 1173,
+      "with_n": 605,
+      "against_n": 578,
+      "duplicated_filtered_dates": 10,
+      "mfe_n": 1173,
+      "pnl_n": 1173,
+      "unrestricted_mfe_gt_fixed_tp": 0.6419437340153452,
+      "noTP_minus_TP1_mean_R": 0.1108319532310869,
+      "noTP_minus_TP1_CI": [
+        0.029507434911828296,
+        0.18934042349457625
+      ],
+      "funded_2025_2026_mean_R": 0.019358027328819596,
+      "zero_mean_R_stress_mean_dollars_per_signal": 3.289848559033074
+    }
+  },
+  "portfolio": {
+    "daily_dollar_correlation": 0.6367411404339142,
+    "shared_sessions": 1193,
+    "risk_cap_per_instrument": 450,
+    "std_actual_sum": 666.8833065821291,
+    "std_if_independent": 526.3801759720717
+  },
+  "DST_examples": {
+    "2026-03-06": "2026-03-06 21:00:00+01:00",
+    "2026-03-09": "2026-03-09 20:00:00+01:00",
+    "2026-03-30": "2026-03-30 21:00:00+02:00",
+    "2026-10-23": "2026-10-23 21:00:00+02:00",
+    "2026-10-26": "2026-10-26 20:00:00+01:00",
+    "2026-11-02": "2026-11-02 21:00:00+01:00"
+  }
+}

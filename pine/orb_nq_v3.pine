@@ -1,0 +1,157 @@
+//@version=6
+// ORB v3 reference strategy. Use standard 5-minute MNQ candles, all sessions visible.
+// Technical entry/exit implementation; chart equity is NOT a broker prop-account ledger.
+// Actual multi-account limits and payouts belong in the execution/risk service.
+// Research: reports/orb_v3/report.html. No performance claim is embedded in this script.
+strategy("ORB v3 — ordered brackets / EOD research", overlay=true, initial_capital=150000,
+     default_qty_type=strategy.fixed, commission_type=strategy.commission.cash_per_contract,
+     commission_value=0.65, slippage=2, pyramiding=0, calc_on_every_tick=false,
+     calc_on_order_fills=false, process_orders_on_close=false, use_bar_magnifier=true,
+     margin_long=0, margin_short=0)
+
+string TZ = "America/New_York"
+string mode = input.string("FUNDED", "Phase", options=["FUNDED", "EVAL"])
+string exitMode = input.string("TRAIL1", "Funded exit", options=["HOLD", "TP1", "TRAIL1"])
+float evalTP = input.float(0.0, "Eval TP in R; 0 = account target only", minval=0, step=0.5)
+int startAt = input.time(timestamp("01 Jan 2022 00:00 +0000"), "Start one simulated account")
+float target = input.float(9000, "Evaluation target USD", minval=1)
+float dd = input.float(4500, "EOD trailing drawdown USD", minval=1)
+float lockFloor = input.float(100, "Maximum trailing floor above start, USD")
+float evalFraction = input.float(0.90, "Eval fraction of cushion", minval=0, maxval=0.95)
+float fundedRisk = input.float(450, "Funded maximum initial risk USD", minval=0)
+float cushionFraction = input.float(0.10, "Funded fraction of cushion", minval=0, maxval=1)
+float reserve = input.float(50, "Cushion reserve USD", minval=0)
+int maxQty = input.int(150, "Maximum micro contracts", minval=1)
+int lastEntry = input.int(870, "Last entry: minutes after midnight ET", minval=600, maxval=930)
+// Calendar is explicit and generated from NYSE schedule. Early closes update lagged
+// cash closes but skip entries; exchange holidays do not update cash-close history.
+string holidays = input.string("2021-01-01,2021-01-18,2021-02-15,2021-04-02,2021-05-31,2021-07-05,2021-09-06,2021-11-25,2021-12-24,2022-01-17,2022-02-21,2022-04-15,2022-05-30,2022-06-20,2022-07-04,2022-09-05,2022-11-24,2022-12-26,2023-01-02,2023-01-16,2023-02-20,2023-04-07,2023-05-29,2023-06-19,2023-07-04,2023-09-04,2023-11-23,2023-12-25,2024-01-01,2024-01-15,2024-02-19,2024-03-29,2024-05-27,2024-06-19,2024-07-04,2024-09-02,2024-11-28,2024-12-25,2025-01-01,2025-01-09,2025-01-20,2025-02-17,2025-04-18,2025-05-26,2025-06-19,2025-07-04,2025-09-01,2025-11-27,2025-12-25,2026-01-01,2026-01-19,2026-02-16,2026-04-03,2026-05-25,2026-06-19,2026-07-03,2026-09-07,2026-11-26,2026-12-25,2027-01-01,2027-01-18,2027-02-15,2027-03-26,2027-05-31,2027-06-18,2027-07-05,2027-09-06,2027-11-25,2027-12-24", "Cash holidays (comma-separated YYYY-MM-DD)")
+string earlyCloses = input.string("2021-11-26,2022-11-25,2023-07-03,2023-11-24,2024-07-03,2024-11-29,2024-12-24,2025-07-03,2025-11-28,2025-12-24,2026-11-27,2026-12-24,2027-11-26", "Early cash closes (skip entries)")
+
+if barstate.isfirst and (not timeframe.isminutes or timeframe.multiplier != 5)
+    runtime.error("Use a standard 5-minute chart")
+int mo = hour(time,TZ)*60+minute(time,TZ)
+int mc = hour(time_close,TZ)*60+minute(time_close,TZ)
+string dateKey = str.tostring(year(time,TZ))+"-"+str.tostring(month(time,TZ),"00")+"-"+str.tostring(dayofmonth(time,TZ),"00")
+bool holiday = str.contains(","+holidays+",", ","+dateKey+",")
+bool early = str.contains(","+earlyCloses+",", ","+dateKey+",")
+bool calendarKnown = year(time,TZ)>=2021 and year(time,TZ)<=2027
+if time>=startAt and year(time,TZ)>2027
+    runtime.error("Update the explicit cash calendar beyond 2027")
+bool cash = calendarKnown and not na(time(timeframe.period,"0930-1600:23456",TZ)) and not holiday and (not early or mo<780)
+var string lastCashDay = ""
+bool newCashDay = cash and dateKey != lastCashDay
+var float lastCashClose = na
+var array<float> cashCloses = array.new_float()
+var float priorClose = na
+var float priorMA = na
+var float orH = na
+var float orL = na
+var int orBars = 0
+var bool armed = false
+var bool doneToday = false
+var int closedAtOpen = 0
+var int accountDays = 0
+var bool started = false
+var bool breached = false
+var float hwm = 0.0
+var float bestMove = 0.0
+var float liveStop = na
+
+if newCashDay
+    lastCashDay := dateKey
+    if not na(lastCashClose)
+        array.push(cashCloses,lastCashClose)
+        if array.size(cashCloses)>20
+            array.shift(cashCloses)
+    priorClose := lastCashClose
+    priorMA := array.size(cashCloses)==20 ? array.avg(cashCloses) : na
+    orBars := 0
+    orH := na
+    orL := na
+    armed := false
+    doneToday := false
+    closedAtOpen := strategy.closedtrades
+    bestMove := 0
+    liveStop := na
+    if time>=startAt
+        started := true
+        accountDays += 1
+        hwm := math.max(hwm,strategy.netprofit)
+
+if cash
+    lastCashClose := close
+if cash and mo<600
+    orBars += 1
+    orH := na(orH) ? high : math.max(orH,high)
+    orL := na(orL) ? low : math.min(orL,low)
+if cash and mc==600 and not early and orBars==6
+    armed := true
+
+float floor = math.min(hwm-dd,lockFloor)
+float cushion = math.max(0,strategy.equity-strategy.initial_capital-floor-reserve)
+float plannedR = orH-orL+syminfo.mintick
+// Liquidation-equity convention: reserve both commissions and both slips in sizing.
+float rtCost = 2*0.65+4*syminfo.mintick*syminfo.pointvalue
+float contractRisk = plannedR*syminfo.pointvalue+rtCost
+float budget = mode=="EVAL" ? evalFraction*cushion : math.min(fundedRisk,cushionFraction*cushion)
+int qty = na(contractRisk) or contractRisk<=0 ? 0 : math.max(0,math.min(maxQty,int(math.floor(budget/contractRisk))))
+bool passed = mode=="EVAL" and strategy.netprofit>=target
+bool expired = mode=="EVAL" and accountDays>5
+if started and strategy.equity-strategy.initial_capital<=floor
+    breached := true
+if strategy.position_size!=0 or strategy.closedtrades>closedAtOpen
+    doneToday := true
+
+int flatAt = mode=="EVAL" ? 900 : 955
+bool canArm = cash and started and armed and not early and not doneToday and not passed and not expired and not breached and mc<lastEntry and mc<flatAt and qty>0 and not na(priorMA)
+bool allowL = mode=="EVAL" or priorClose>priorMA
+bool allowS = mode=="EVAL" or priorClose<priorMA
+float triggerL = orH+syminfo.mintick
+float triggerS = orL-syminfo.mintick
+float tpR = mode=="EVAL" ? evalTP : (exitMode=="TP1" ? 1.0 : 0.0)
+float limitL = tpR>0 ? math.ceil((triggerL+tpR*plannedR)/syminfo.mintick)*syminfo.mintick : na
+float limitS = tpR>0 ? math.floor((triggerS-tpR*plannedR)/syminfo.mintick)*syminfo.mintick : na
+if mode=="EVAL" and qty>0
+    float needed = math.max(0,target-strategy.netprofit)+qty*rtCost
+    float accountL = math.ceil((triggerL+needed/(qty*syminfo.pointvalue))/syminfo.mintick)*syminfo.mintick
+    float accountS = math.floor((triggerS-needed/(qty*syminfo.pointvalue))/syminfo.mintick)*syminfo.mintick
+    limitL := na(limitL) ? accountL : math.min(limitL,accountL)
+    limitS := na(limitS) ? accountS : math.max(limitS,accountS)
+
+// Place the bracket with the entry, BEFORE any fill; opposite entries cancel via OCA.
+if canArm
+    if allowL
+        strategy.entry("L",strategy.long,qty=qty,stop=triggerL,oca_name="ORB",oca_type=strategy.oca.cancel)
+        strategy.exit("XL","L",stop=orL,limit=limitL)
+    if allowS
+        strategy.entry("S",strategy.short,qty=qty,stop=triggerS,oca_name="ORB",oca_type=strategy.oca.cancel)
+        strategy.exit("XS","S",stop=orH,limit=limitS)
+
+if strategy.position_size!=0
+    strategy.cancel("L")
+    strategy.cancel("S")
+    bool longPos = strategy.position_size>0
+    float dir = longPos ? 1.0 : -1.0
+    // Remove configured entry slippage to align the raw-price research reference.
+    float rawEntry = strategy.position_avg_price-dir*2*syminfo.mintick
+    bestMove := math.max(bestMove,longPos ? high-rawEntry : rawEntry-low)
+    if na(liveStop)
+        liveStop := longPos ? orL : orH
+    if mode=="FUNDED" and exitMode=="TRAIL1" and bestMove>plannedR
+        float nextStop = rawEntry+dir*(bestMove-plannedR)
+        nextStop := longPos ? math.floor(nextStop/syminfo.mintick)*syminfo.mintick : math.ceil(nextStop/syminfo.mintick)*syminfo.mintick
+        liveStop := longPos ? math.max(liveStop,nextStop) : math.min(liveStop,nextStop)
+        strategy.exit(longPos ? "XL" : "XS",longPos ? "L" : "S",stop=liveStop)
+
+// Cancel first, then flatten. 'immediately' executes the scheduled close at the
+// current bar close: 14:55 bar -> 15:00, 15:50 bar -> 15:55.
+if (cash and mc>=flatAt) or breached or passed or expired
+    strategy.cancel_all()
+    strategy.close_all(comment="account/time exit",immediately=true)
+else if not canArm and strategy.position_size==0
+    strategy.cancel_all()
+
+plot(armed and cash ? orH : na,"OR high",color=color.blue,style=plot.style_linebr)
+plot(armed and cash ? orL : na,"OR low",color=color.blue,style=plot.style_linebr)
+plot(strategy.position_size!=0 ? liveStop : na,"Active stop",color=color.orange,style=plot.style_linebr)

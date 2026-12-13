@@ -1,0 +1,103 @@
+{
+  "synthetic": {
+    "impossible_one_day_pass": 1.0,
+    "fixed_tp_one_day_pass": 0.0,
+    "mirror_long_BE_points": 0.0,
+    "mirror_short_BE_points": 0.5,
+    "reported_profit_ignoring_entry_bar_stop": 5.0,
+    "copied_eval_net_p25": -3.0,
+    "copied_eval_net_p75": -2.0
+  },
+  "data": {
+    "NQ1_tv5": {
+      "bars": 340000,
+      "sessions": 1193,
+      "start": "2021-11-23 15:25:00-05:00",
+      "end": "2026-09-11 16:55:00-04:00",
+      "timezone": "America/New_York",
+      "duplicated": 0,
+      "invalid_ohlc": 0,
+      "incomplete_kept_sessions": 0,
+      "sha256": "f0a4291f8b7b95950c0f355b28ca5e527e2efd4cf6a218130092583c5c0443c2"
+    },
+    "ES1_tv5": {
+      "bars": 340000,
+      "sessions": 1193,
+      "start": "2021-11-23 15:25:00-05:00",
+      "end": "2026-09-11 16:55:00-04:00",
+      "timezone": "America/New_York",
+      "duplicated": 0,
+      "invalid_ohlc": 0,
+      "incomplete_kept_sessions": 0,
+      "sha256": "6abe136b93d5b4ce33df400df9eebc630f4e4f173ded4a89f38f6d6e748a3533"
+    }
+  },
+  "diagnostics": {
+    "NQ1_tv5": {
+      "base_n": 1168,
+      "with_n": 588,
+      "against_n": 583,
+      "duplicated_filtered_dates": 3,
+      "mfe_n": 1168,
+      "pnl_n": 1168,
+      "unrestricted_mfe_gt_fixed_tp": 0.6078767123287672,
+      "noTP_minus_TP1_mean_R": 0.035383339970376786,
+      "noTP_minus_TP1_CI": [
+        -0.02964841053844247,
+        0.09896545092411119
+      ],
+      "funded_2025_2026_mean_R": 0.02274069405525861,
+      "zero_mean_R_stress_mean_dollars_per_signal": 7.84436640997758
+    },
+    "ES1_tv5": {
+      "base_n": 1173,
+      "with_n": 605,
+      "against_n": 578,
+      "duplicated_filtered_dates": 10,
+      "mfe_n": 1173,
+      "pnl_n": 1173,
+      "unrestricted_mfe_gt_fixed_tp": 0.6419437340153452,
+      "noTP_minus_TP1_mean_R": 0.1108319532310869,
+      "noTP_minus_TP1_CI": [
+        0.029507434911828296,
+        0.18934042349457625
+      ],
+      "funded_2025_2026_mean_R": 0.019358027328819596,
+      "zero_mean_R_stress_mean_dollars_per_signal": 3.289848559033074
+    }
+  },
+  "portfolio": {
+    "daily_dollar_correlation": 0.6367411404339142,
+    "shared_sessions": 1193,
+    "risk_cap_per_instrument": 450,
+    "std_actual_sum": 666.8833065821291,
+    "std_if_independent": 526.3801759720717
+  },
+  "DST_examples": {
+    "2026-03-06": "2026-03-06 21:00:00+01:00",
+    "2026-03-09": "2026-03-09 20:00:00+01:00",
+    "2026-03-30": "2026-03-30 21:00:00+02:00",
+    "2026-10-23": "2026-10-23 21:00:00+02:00",
+    "2026-10-26": "2026-10-26 20:00:00+01:00",
+    "2026-11-02": "2026-11-02 21:00:00+01:00"
+  }
+}
+ symbol                         variant    n  mean_pts    mean_R       WR   t_naive    ci_low  ci_high  mean_R_without_top_10
+NQ1_tv5      original TP0.5 stated15:00 1168  3.107342  0.031658 0.662671  1.668867 -0.003518 0.065100               0.027631
+NQ1_tv5               TP0.5 cutoff15:00 1168  2.668557  0.029198 0.662671  1.540983 -0.006188 0.062685               0.025149
+NQ1_tv5 original trend noTP stated15:55  588 12.999575  0.151752 0.498299  2.959293  0.058388 0.240139               0.076272
+NQ1_tv5          trend noTP cutoff15:55  587 13.809199  0.154244 0.511073  3.043077  0.062060 0.240345               0.080321
+NQ1_tv5           trend TP1 cutoff15:55  587 11.275554  0.118860 0.584327  3.250600  0.050523 0.185424               0.103643
+NQ1_tv5   trend noTP trail1 cutoff15:55  587 13.232112  0.144685 0.577513  3.259047  0.058927 0.227128               0.082313
+NQ1_tv5    trend noTP total_cost=1.25pt  587 13.309199  0.149269 0.511073  2.945190  0.057279 0.235414               0.075378
+NQ1_tv5     trend noTP total_cost=2.0pt  587 12.559199  0.141807 0.507666  2.798307  0.050319 0.228018               0.067963
+NQ1_tv5     trend noTP total_cost=3.0pt  587 11.559199  0.131858 0.500852  2.602375  0.040614 0.217852               0.058076
+ES1_tv5      original TP0.5 stated15:00 1173 -0.090793  0.000011 0.674339  0.000579 -0.036661 0.035963              -0.004204
+ES1_tv5               TP0.5 cutoff15:00 1173 -0.159207 -0.002039 0.670077 -0.104002 -0.038246 0.033357              -0.006273
+ES1_tv5 original trend noTP stated15:55  605  1.680372  0.121779 0.439669  2.027455  0.003951 0.234975               0.027511
+ES1_tv5          trend noTP cutoff15:55  602  1.839286  0.118891 0.441860  2.016141  0.008139 0.225088               0.026024
+ES1_tv5           trend TP1 cutoff15:55  602  0.202658  0.008059 0.521595  0.210478 -0.066656 0.080665              -0.008492
+ES1_tv5   trend noTP trail1 cutoff15:55  602  0.748754  0.047108 0.513289  1.000493 -0.039082 0.132154              -0.020222
+ES1_tv5     trend noTP total_cost=1.0pt  602  1.464286  0.096596 0.438538  1.638609 -0.014960 0.203236               0.003929
+ES1_tv5     trend noTP total_cost=1.5pt  602  0.964286  0.066868 0.438538  1.134717 -0.044646 0.173619              -0.025529
+ES1_tv5     trend noTP total_cost=2.0pt  602  0.464286  0.037140 0.435216  0.630399 -0.075288 0.144056              -0.054988

@@ -1,0 +1,8 @@
+{
+  "eval": "E2_account_target",
+  "eval_fraction": 0.9,
+  "funded": "F2_trail1",
+  "training_only": true,
+  "training_end": "2024-12-31",
+  "funded_risk": 450.0
+}

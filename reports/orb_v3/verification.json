@@ -1,0 +1,69 @@
+{
+  "date": "2026-09-13",
+  "python": "3.9.6 (default, May 22 2026, 11:13:45) \n[Clang 21.0.0 (clang-2100.1.1.101)]",
+  "unit_tests": "...........................\n----------------------------------------------------------------------\nRan 27 tests in 0.308s\n\nOK\n",
+  "browser": {
+    "errors": [],
+    "images": [
+      {
+        "ok": true,
+        "src": "figures/06_cash_fan.svg"
+      },
+      {
+        "ok": true,
+        "src": "figures/07_distribution.svg"
+      },
+      {
+        "ok": true,
+        "src": "figures/01_signal.svg"
+      },
+      {
+        "ok": true,
+        "src": "figures/02_intervals.svg"
+      },
+      {
+        "ok": true,
+        "src": "figures/03_years.svg"
+      },
+      {
+        "ok": true,
+        "src": "figures/04_evaluation.svg"
+      },
+      {
+        "ok": true,
+        "src": "figures/05_funded.svg"
+      },
+      {
+        "ok": true,
+        "src": "figures/08_risk_horizon.svg"
+      },
+      {
+        "ok": true,
+        "src": "figures/09_sensitivity.svg"
+      },
+      {
+        "ok": true,
+        "src": "figures/10_dependence.svg"
+      }
+    ],
+    "scenarioToggle": true,
+    "mobileOverflow": false
+  },
+  "source_sha256": {
+    "research/orb_engine.py": "ec448afcf1600008fda0faa0e1f5f240a2a249c79ec8425cb92678d8f16b9145",
+    "research/prop_engine.py": "c6143c8cf4e90230c7d66b1aa3232a39cc22e34dbd238b34bb35b8c26ce3067a",
+    "research/run_validated_analysis.py": "583aecf658d48c78f462d1a22734569d01f95e761d7457698077f46a8378e64f",
+    "research/render_analysis.py": "c9ef7690866deaa98daaa844ead25e0034b262797e4718c6e0c871cabdb5fcee",
+    "research/analysis_config.json": "22f40b3b4bdb1fbcc6d586c4825aa7afa32b32b267f83d5d1e940d88ab23f847",
+    "pine/orb_nq_v3.pine": "9557c453d4c0c4cd5e9fcb6a6ed59ce1867729dd43ba029ac677b36f7cdba689"
+  },
+  "financial_output_checks": [
+    "EV equals expected payouts minus expected fees",
+    "24 scenarios, 4000 paths each",
+    "entry [10:00,14:30), funded exit <=15:55",
+    "source data hashes match manifest",
+    "cash fan percentiles ordered, 250 sessions",
+    "TP0.5 evaluation at 50%/75% cushion never passes within five days"
+  ],
+  "pine_validation": "Static review only; no TradingView compilation or trade-list parity verification"
+}

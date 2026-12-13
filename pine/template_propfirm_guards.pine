@@ -1,0 +1,101 @@
+//@version=6
+// =====================================================================
+//  TEMPLATE: prop-firm guard rails for a fully automated futures strategy
+//  (ES / MES / GC / MGC).  Strategy logic is intentionally EMPTY — plug
+//  entry/exit rules into the marked section after research + backtest.
+//  Conventions:
+//   * all times in exchange time zone (America/Chicago) unless noted
+//   * one position at a time, always flat before `flatTime`
+//   * daily-loss guard blocks NEW entries; strategy.risk.* is the hard stop
+//   * regime filters use previous-day values only (no repaint)
+// =====================================================================
+strategy("PropFirm Guarded Template",
+     overlay = true,
+     initial_capital = 50000,
+     default_qty_type = strategy.fixed,
+     default_qty_value = 1,
+     commission_type = strategy.commission.cash_per_contract,
+     commission_value = 2.50,          // per side; set to your firm's all-in fee
+     slippage = 1,                     // ticks per fill; conservative = 1
+     process_orders_on_close = false,
+     calc_on_every_tick = false,
+     calc_on_order_fills = false,
+     pyramiding = 0,
+     max_bars_back = 500)
+
+// ---------------------------------------------------------------- inputs
+grpSess   = "Session / time"
+sessRTH   = input.session("0830-1500", "Trading window (exchange tz)", group = grpSess)
+flatHHMM  = input.int(1505, "Force flat at HHMM (exchange tz)", group = grpSess, minval = 0, maxval = 2359)
+tzExch    = "America/Chicago"
+
+grpRisk   = "Risk"
+dailyLossR = input.float(500, "Daily loss guard ($, blocks new entries)", group = grpRisk)
+maxTradesDay = input.int(3, "Max trades per day", group = grpRisk, minval = 1)
+hardLoss  = input.float(900, "Hard intraday loss (strategy.risk, $)", group = grpRisk)
+
+grpReg    = "Regime"
+useVix    = input.bool(true, "Use VIX regime filter", group = grpReg)
+vixLo     = input.float(15, "VIX low threshold", group = grpReg)
+vixHi     = input.float(25, "VIX high threshold", group = grpReg)
+
+// ------------------------------------------------------- hard risk limits
+strategy.risk.max_intraday_loss(hardLoss, strategy.cash)
+strategy.risk.max_intraday_filled_orders(2 * maxTradesDay + 2)
+
+// -------------------------------------------------------- session helpers
+inSess   = not na(time(timeframe.period, sessRTH, tzExch))
+newDay   = ta.change(time("D")) != 0
+hhmm     = hour(time, tzExch) * 100 + minute(time, tzExch)
+pastFlat = hhmm >= flatHHMM
+
+// -------------------------------------------------- regime (no-repaint)
+// Previous *completed* daily value: close[1] with lookahead_on is the
+// documented non-repainting pattern for higher-timeframe data.
+vixPrev  = request.security("CBOE:VIX", "D", close[1], lookahead = barmerge.lookahead_on)
+regime   = not useVix ? 1 : vixPrev < vixLo ? 0 : vixPrev > vixHi ? 2 : 1   // 0 low, 1 mid, 2 high
+
+// prior-day RTH stats (for ORB / mean-reversion anchors) — previous day only
+pdHigh   = request.security(syminfo.tickerid, "D", high[1],  lookahead = barmerge.lookahead_on)
+pdLow    = request.security(syminfo.tickerid, "D", low[1],   lookahead = barmerge.lookahead_on)
+pdClose  = request.security(syminfo.tickerid, "D", close[1], lookahead = barmerge.lookahead_on)
+atrD     = request.security(syminfo.tickerid, "D", ta.atr(14)[1], lookahead = barmerge.lookahead_on)
+
+// ------------------------------------------------------ daily P&L guard
+var float dayStartEquity = na
+var int   tradesToday    = 0
+if newDay
+    dayStartEquity := strategy.equity
+    tradesToday    := 0
+dayPnl      = strategy.equity - nz(dayStartEquity, strategy.equity)
+dayBlocked  = dayPnl <= -dailyLossR or tradesToday >= maxTradesDay
+if ta.change(strategy.closedtrades) > 0
+    tradesToday += 1
+
+canEnter = inSess and not pastFlat and not dayBlocked and strategy.position_size == 0 and barstate.isconfirmed
+
+// ======================================================================
+//  >>> STRATEGY LOGIC GOES HERE (entries/exits) — keep it rule-based <<<
+//  Example placeholders (do not trade these):
+//  longSignal  = canEnter and regime == 0 and close < pdClose - 0.5 * atrD
+//  shortSignal = canEnter and regime == 2 and close > pdHigh
+// ======================================================================
+longSignal  = false
+shortSignal = false
+
+if longSignal
+    strategy.entry("L", strategy.long, alert_message = '{"action":"buy","symbol":"{{ticker}}","qty":{{strategy.order.contracts}}}')
+if shortSignal
+    strategy.entry("S", strategy.short, alert_message = '{"action":"sell","symbol":"{{ticker}}","qty":{{strategy.order.contracts}}}')
+
+// ------------------------------------------------------------ force flat
+// fire one bar before the firm's deadline: orders fill on the NEXT bar's open
+if pastFlat
+    strategy.cancel_all()
+    if strategy.position_size != 0
+        strategy.close_all(comment = "flat", alert_message = '{"action":"flat","symbol":"{{ticker}}"}')
+
+// ---------------------------------------------------------------- visuals
+bgcolor(regime == 0 ? color.new(color.green, 92) : regime == 2 ? color.new(color.red, 92) : na)
+plot(pdHigh, "PD High", color.new(color.gray, 50), style = plot.style_linebr)
+plot(pdLow,  "PD Low",  color.new(color.gray, 50), style = plot.style_linebr)

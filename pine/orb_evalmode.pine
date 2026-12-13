@@ -1,0 +1,163 @@
+//@version=6
+// =====================================================================
+//  ORB EVAL-MODE (docs/11): bold-play evaluation engine, 1 trade/day, NQ/MNQ 1-min.
+//  Signal: if |gap| >= gapK -> G1 (30-min OR, gap direction only); else ORB15 (either side).
+//  Size  : fraction of the cushion to the trailing barrier (default 0.9), capped by maxContracts.
+//  Exit  : limit exactly at the level that reaches the profit target ("pass-target"),
+//          initial stop = opposite OR side, breakeven after +1R, flat 14:59 CT.
+//  After the account is passed (equity >= target): mode = protect (no trades).
+//  Account state (equity, HWM, trailing floor) is tracked in-script from `startBalance`:
+//  start the strategy on the FIRST day of the evaluation; EOD or intraday trailing selectable.
+// =====================================================================
+strategy("ORB Eval-Mode (bold play)", overlay = true, initial_capital = 50000,
+     default_qty_type = strategy.fixed, default_qty_value = 1,
+     commission_type = strategy.commission.cash_per_contract, commission_value = 0.60,
+     slippage = 1, process_orders_on_close = false, calc_on_every_tick = false, pyramiding = 0)
+
+tz          = "America/Chicago"
+gapK        = input.float(0.3, "G1 gap threshold (ATR)")
+sizeFrac    = input.float(0.9, "Risk as fraction of cushion", step = 0.05)
+maxContracts= input.int(50, "Max contracts (firm cap, micros)")
+profitTarget= input.float(3000, "Profit target ($)")
+maxDD       = input.float(2000, "Max drawdown ($)")
+trailMode   = input.string("EOD", "Trailing type", options = ["EOD", "INTRADAY", "STATIC"])
+lockAt      = input.float(100, "Trailing locks at target-of-DD + this ($); 0 = never")
+atrLen      = input.int(14, "ATR length (RTH days)")
+lastEntry   = input.int(1330, "Last entry HHMM CT")
+flatHHMM    = input.int(1459, "Flat HHMM CT")
+minDaysAfterPass = input.int(0, "After pass: keep trading 1 micro for N days (min-days rule)")
+
+hhmm     = hour(time, tz) * 100 + minute(time, tz)
+inRTH    = not na(time(timeframe.period, "0830-1500", tz))
+firstBar = inRTH and not inRTH[1]
+lastBar  = inRTH and hhmm == 1459
+
+// ---------- account state (relative to start)
+var float hwm = 0.0
+var bool  locked = false
+var bool  passed = false
+var int   daysAfterPass = 0
+equityRel = strategy.equity - strategy.initial_capital          // realized + open, $
+if trailMode == "INTRADAY" and not locked
+    hwm := math.max(hwm, equityRel)
+if trailMode == "EOD" and lastBar and not locked
+    hwm := math.max(hwm, strategy.equity - strategy.initial_capital - strategy.openprofit)
+if lockAt > 0 and hwm >= maxDD + lockAt
+    locked := true
+floorRel = trailMode == "STATIC" ? -maxDD : (locked ? 0.0 : hwm - maxDD)
+cushion  = equityRel - floorRel
+if not passed and (strategy.equity - strategy.initial_capital - strategy.openprofit) >= profitTarget
+    passed := true
+if passed and firstBar
+    daysAfterPass += 1
+
+// ---------- session data: RTH open/close, ATR of RTH true range, OR15 / OR30
+var float prevRthClose = na
+var float rthOpen = na
+var float rthHigh = na
+var float rthLow  = na
+var float or15H = na
+var float or15L = na
+var float or30H = na
+var float or30L = na
+var float[] trBuf = array.new_float()
+var float atrRth = na
+var int   tradesToday = 0
+var int   side = 0
+var float rr = na
+var float lvlHi = na
+var float lvlLo = na
+var bool  isG1 = false
+if firstBar
+    rthOpen := open
+    rthHigh := high
+    rthLow := low
+    or15H := high
+    or15L := low
+    or30H := high
+    or30L := low
+    tradesToday := 0
+    side := 0
+    rr := na
+    isG1 := false
+if inRTH
+    rthHigh := math.max(rthHigh, high)
+    rthLow  := math.min(rthLow, low)
+    if hhmm < 845
+        or15H := math.max(or15H, high)
+        or15L := math.min(or15L, low)
+    if hhmm < 900
+        or30H := math.max(or30H, high)
+        or30L := math.min(or30L, low)
+if lastBar
+    tr = na(prevRthClose) ? rthHigh - rthLow : math.max(rthHigh - rthLow, math.abs(rthHigh - prevRthClose), math.abs(rthLow - prevRthClose))
+    array.push(trBuf, tr)
+    if array.size(trBuf) > atrLen
+        array.shift(trBuf)
+    atrRth := array.avg(trBuf)
+    prevRthClose := close
+
+gapAtr = (rthOpen - prevRthClose) / atrRth
+ready  = array.size(trBuf) >= atrLen and not na(prevRthClose)
+// decide at 08:45 whether today is G1 (needs OR30 -> decided at 09:00) or ORB15
+if inRTH and hhmm == 845 and hhmm[1] < 845 and ready
+    isG1 := math.abs(gapAtr) >= gapK
+    if not isG1 and (or15H - or15L) > 0 and (or15H - or15L) <= atrRth
+        lvlHi := or15H
+        lvlLo := or15L
+        rr := or15H - or15L
+        side := 2                      // either side
+if inRTH and hhmm == 900 and hhmm[1] < 900 and ready and isG1
+    if (or30H - or30L) > 0 and (or30H - or30L) <= atrRth
+        lvlHi := or30H
+        lvlLo := or30L
+        rr := or30H - or30L
+        side := gapAtr > 0 ? 1 : -1
+
+// ---------- sizing from cushion
+riskPerContract = rr * syminfo.pointvalue
+qty = passed ? (daysAfterPass <= minDaysAfterPass ? 1 : 0) : math.max(0, math.min(maxContracts, math.floor(sizeFrac * cushion / riskPerContract)))
+entryWin = inRTH and hhmm >= (isG1 ? 900 : 845) and hhmm <= lastEntry
+canEnter = entryWin and side != 0 and qty > 0 and tradesToday < 1 and strategy.position_size == 0 and barstate.isconfirmed
+
+if canEnter and (side == 1 or side == 2)
+    strategy.entry("L", strategy.long, qty = qty, stop = lvlHi)
+if canEnter and (side == -1 or side == 2)
+    strategy.entry("S", strategy.short, qty = qty, stop = lvlLo)
+if not entryWin and strategy.position_size == 0
+    strategy.cancel_all()
+
+// ---------- management: stop opposite OR side, BE after +1R, pass-target limit
+var float stopPx = na
+var bool  beDone = false
+if strategy.position_size != 0
+    if ta.change(strategy.opentrades) > 0
+        tradesToday += 1
+        strategy.cancel_all()
+    entryPx = strategy.position_avg_price
+    if na(stopPx)
+        stopPx := strategy.position_size > 0 ? lvlLo : lvlHi
+    if not beDone
+        if strategy.position_size > 0 and high >= entryPx + rr
+            stopPx := math.max(stopPx, entryPx)
+            beDone := true
+        if strategy.position_size < 0 and low <= entryPx - rr
+            stopPx := math.min(stopPx, entryPx)
+            beDone := true
+    // pass-target: points needed so that realized equity reaches the profit target (+1 tick)
+    realizedRel = strategy.equity - strategy.initial_capital - strategy.openprofit
+    needPts = (profitTarget - realizedRel) / (math.abs(strategy.position_size) * syminfo.pointvalue) + syminfo.mintick
+    tgt = passed ? na : (strategy.position_size > 0 ? entryPx + needPts : entryPx - needPts)
+    strategy.exit("X", from_entry = strategy.position_size > 0 ? "L" : "S", stop = stopPx, limit = tgt)
+else
+    stopPx := na
+    beDone := false
+
+if inRTH and hhmm >= flatHHMM
+    strategy.close_all(comment = "EOD")
+    strategy.cancel_all()
+
+plot(inRTH ? lvlHi : na, "OR high", color.new(color.blue, 30), style = plot.style_linebr)
+plot(inRTH ? lvlLo : na, "OR low", color.new(color.blue, 30), style = plot.style_linebr)
+plot(strategy.position_size != 0 ? stopPx : na, "stop", color.red, style = plot.style_linebr)
+bgcolor(passed ? color.new(color.teal, 90) : isG1 ? color.new(color.orange, 94) : na)
